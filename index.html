@@ -75,6 +75,7 @@ td .bar{height:4px;margin-top:7px;max-width:130px}td small{display:block;font-si
 }
 </style>
 <main class="band"><div class="in">
+  <div class="remind" id="remind" role="status" hidden><p id="rm-t"></p><span class="btns"><button class="main" id="rm-save">احفظ نسخة</button><button class="text" id="rm-later">ذكّرني بكرة</button></span></div>
   <div class="tools">
     <input id="q" type="search" placeholder="ابحث بالاسم أو الجوال أو رقم العقد" aria-label="ابحث باسم العميل">
     <select id="filter" aria-label="الحالة"><option value="">كل الحالات</option><option value="late">متأخر</option><option value="on">منتظم</option><option value="done">مكتمل</option></select>
@@ -84,7 +85,7 @@ td .bar{height:4px;margin-top:7px;max-width:130px}td small{display:block;font-si
   <table id="tbl" hidden><thead><tr><th>العميل</th><th>مدة القسط</th><th>المبلغ الإجمالي</th><th>المتبقي</th><th>آخر سداد</th><th>القسط القادم</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   <p class="none" id="none" hidden>ما فيه عميل يطابق البحث.</p>
   <section class="safe" aria-labelledby="safe-h"><div><h2 id="safe-h">النسخة الاحتياطية</h2><p class="mute" id="b-info"></p></div>
-    <div class="btns"><button id="b-save">احفظ نسخة</button><button id="b-load">استرجع نسخة</button><button id="b-code">تغيير الرمز</button><input id="b-file" type="file" accept=".json,application/json" hidden></div></section>
+    <div class="btns"><button id="b-save">احفظ نسخة</button><button id="b-load">استرجع نسخة</button><button id="b-snaps">نسخ الأيام السابقة</button><button id="b-code">تغيير الرمز</button><input id="b-file" type="file" accept=".json,application/json" hidden></div></section>
 </div></main>
 
 <style>
@@ -95,6 +96,8 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form .w
 .err{color:var(--late);font-size:15px}.err:empty{display:none}
 #view .big{font-size:38px}#view .bar{margin:10px 0 6px}#view h3{font-size:16px;margin:26px 0 4px}
 .li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.li small{display:block;font-size:13.5px}
+.remind{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--card);border-radius:var(--r);padding:16px 18px;margin-bottom:20px}.remind p{flex:1 1 240px}
+.snap{padding:14px 0;border-bottom:1px solid var(--line)}.snap .btns{margin-top:10px}.snap p{font-size:14.5px;overflow-wrap:anywhere}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:500;text-decoration:underline;text-underline-offset:6px}.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-top:8px}.more input[dir=ltr]{text-align:right}.li a{color:inherit;text-underline-offset:4px}.li b{font-weight:500;overflow-wrap:anywhere}.li small{overflow-wrap:anywhere}
 .pay{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}.foot{flex-wrap:wrap;gap:10px;display:flex;justify-content:space-between;margin-top:20px}
 #toast{position:fixed;inset-block-end:20px;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-size:15px}
@@ -129,6 +132,11 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
   <h3>الدفعات المستلمة</h3><div id="v-pays"></div>
   <div class="foot"><span class="btns"><button id="v-state">كشف حساب</button><button id="v-edit">تعديل البيانات</button></span><button class="text late" id="v-del">حذف العميل</button></div>
 </dialog>
+<dialog id="snaps" aria-labelledby="sn-h"><div class="hd"><h2 id="sn-h">نسخ الأيام السابقة</h2><button class="text" data-close>إغلاق</button></div>
+  <p class="mute">يحتفظ السجل لحاله بنسخة مشفّرة من بداية اليوم، لآخر 7 أيام فيها تغيير. هذي داخل الجهاز، وما تغني عن «احفظ نسخة» لو ضاع الجوال.</p><div id="sn-l"></div></dialog>
+<dialog id="bcode" aria-labelledby="bc-h"><div class="hd"><h2 id="bc-h">النسخة مقفولة برمز</h2><button class="text" data-close>إغلاق</button></div>
+  <p class="mute">اكتب الرمز اللي كان على السجل يوم حفظت هذي النسخة.</p>
+  <form id="bc-f" novalidate style="margin-top:16px"><label class="w">الرمز<input id="bc-1" type="password" autocomplete="off" maxlength="64"></label><p class="w err" id="bc-e" role="alert"></p><button class="main w" id="bc-go">افتح النسخة</button></form></dialog>
 <dialog id="back" aria-labelledby="back-h"><div class="hd"><h2 id="back-h">استرجاع نسخة</h2><button class="text" data-close>إغلاق</button></div>
   <p id="back-t"></p><p class="err" id="back-err" role="alert"></p><div class="foot"><button class="main" id="back-ok">استرجع</button></div></dialog>
 <style>
@@ -141,7 +149,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
     <label id="lk-l2" hidden>أعد كتابة الرمز<input id="lk-2" type="password" autocomplete="off" maxlength="64"></label>
     <p class="err" id="lk-e" role="alert"></p><button class="main" id="lk-go"></button></form>
   <button class="text" id="lk-cancel" hidden>رجوع</button><button class="text" id="lk-forgot" hidden>نسيت الرمز؟</button>
-  <div id="lk-wipe" hidden><p class="mute">ما نقدر نسترجع الرمز. تقدر تمسح السجل من هذا الجهاز وتبدأ برمز جديد، ثم تسترجع آخر نسخة احتياطية حفظتها.</p><button class="late" id="lk-del" style="margin-top:12px">امسح السجل من الجهاز</button></div>
+  <div id="lk-wipe" hidden><p class="mute">ما نقدر نسترجع الرمز. تقدر تمسح السجل من هذا الجهاز وتبدأ برمز جديد. وانتبه: ملفات النسخ المشفّرة ما تنفتح إلا بالرمز اللي انحفظت فيه، فلا تمسح إلا إذا عندك نسخة تعرف رمزها.</p><button class="late" id="lk-del" style="margin-top:12px">امسح السجل من الجهاز</button></div>
 </div></div>
 <div id="paper"></div>
 <style id="paper-css">
@@ -278,18 +286,27 @@ async function saveFile(filename,data,type){
 function backInfo(){let d='';try{d=localStorage.getItem('aqsat-backup')||''}catch{}$('b-info').textContent=d?'آخر نسخة حفظتها: '+day(d)+'. احفظ نسخة جديدة بعد كل تحديث مهم.':'احفظ ملف فيه كل عملائك ودفعاتهم، وترجعه لو تغير جهازك أو انمسح المتصفح.'}
 backInfo();
 $('b-save').onclick=()=>{if(!ready||demo)return toast('أضف عميلك الأول ثم احفظ نسخة');
-  run($('b-save'),async()=>{if(await saveFile('aqsat-backup-'+today()+'.json',JSON.stringify({app:'aqsat',version:1,date:today(),clients:list},null,1),'application/json')){try{localStorage.setItem('aqsat-backup',today())}catch{}backInfo();toast('نزّلنا النسخة، خلها في مكان آمن')}})};
+  run($('b-save'),async()=>{if(await saveFile('aqsat-backup-'+today()+'.json',mode==='local'?JSON.stringify({app:'aqsat',version:2,date:today(),vault:localStorage.getItem(VAULT)}):JSON.stringify({app:'aqsat',version:1,date:today(),clients:list},null,1),'application/json')){try{localStorage.setItem('aqsat-backup',today())}catch{}backInfo();$('remind').hidden=true;toast('انحفظت النسخة، وما تنفتح إلا برمزك')}})};
 let pending=[];
 const okDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(parse(d))===d;
 const okClient=c=>c&&typeof c.id==='string'&&/^[\w-]{1,60}$/.test(c.id)&&typeof c.name==='string'&&c.name.trim()&&Number.isFinite(c.total)&&c.total>0&&Number.isInteger(c.months)&&c.months>=1&&c.months<=120&&okDate(c.start)&&Array.isArray(c.payments)&&c.payments.every(p=>p&&typeof p.id==='string'&&Number.isFinite(p.amount)&&p.amount>0&&okDate(p.date));
 $('b-load').onclick=()=>ready?$('b-file').click():toast('لحظة، السجل ما تحمّل بعد');
 $('b-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch{}
+  if(d?.app==='aqsat'&&typeof d.vault==='string'){let o;try{o=JSON.parse(d.vault);un(o.salt);un(o.iv);if(typeof o.data!=='string')throw 0}catch{return toast('هذا الملف مو نسخة سليمة من السجل')}
+    if(key&&o.salt===salt)try{return take({...d,clients:await unseal(d.vault,key)})}catch{}
+    locked={d,salt:o.salt};$('bc-1').value='';$('bc-e').textContent='';$('bcode').showModal();return}
+  take(d)};
+let locked=null;
+$('bc-f').onsubmit=async e=>{e.preventDefault();const b=$('bc-go');if(b.disabled||!locked)return;b.disabled=true;$('bc-e').textContent='';let c;
+  try{c=await unseal(locked.d.vault,await derive(norm($('bc-1').value),locked.salt))}catch{$('bc-e').textContent='الرمز غير صحيح لهذي النسخة.'}finally{b.disabled=false}
+  if(c){$('bc-1').value='';$('bcode').close();take({...locked.d,clients:c});locked=null}};
+function take(d){
   if(d?.app!=='aqsat'||!Array.isArray(d.clients)||!d.clients.length||!d.clients.every(okClient)||new Set(d.clients.map(c=>c.id)).size!==d.clients.length)return toast('هذا الملف مو نسخة سليمة من السجل');
   pending=d.clients.map(c=>({id:c.id,name:c.name,total:c.total,months:c.months,start:c.start,...keep(c,XK),payments:c.payments.map(p=>({id:p.id,amount:p.amount,date:p.date,...keep(p,['ref','note'])}))}));
   const same=demo?0:pending.filter(c=>find(c.id)).length;
   $('back-t').textContent=`عدد العملاء في النسخة: ${pending.length}${okDate(d.date)?'، وتاريخها '+day(d.date):''}. `+(same?`منهم ${same} موجودين عندك الحين، وبياناتهم ودفعاتهم بترجع مثل ما هي في النسخة، يعني أي دفعة سجلتها بعدها تروح. الباقين ما يتغيرون.`:'بينضافون للسجل، وما ينحذف شي عندك.');
-  $('back-err').textContent='';$('back').showModal()};
+  $('back-err').textContent='';$('back').showModal()}
 $('back-ok').onclick=async()=>{const n=pending.length;
   const ok=await run($('back-ok'),async()=>{const base=demo?[]:list,m=new Map(base.map(c=>[c.id,c]));
     if(mode==='db')for(const c of pending){const{id,...d}=c;await db.doc('clients/'+id).set(d);m.set(id,c)}
@@ -306,14 +323,33 @@ async function derive(code,sl){const k=await crypto.subtle.importKey('raw',enc.e
   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(sl),iterations:ITER},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function seal(a,k,sl){const iv=crypto.getRandomValues(new Uint8Array(12)),d=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(a)));return JSON.stringify({v:1,salt:sl,iv:b64(iv),data:b64big(d)})}
 async function unseal(t,k){const o=JSON.parse(t);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.iv)},k,un(o.data))))}
-async function store(a){localStorage.setItem(VAULT,await seal(a,key,salt))}
-async function setCode(code,a){const sl=b64(crypto.getRandomValues(new Uint8Array(16))),k=await derive(code,sl),t=await seal(a,k,sl);
+const SNAPS='aqsat-snaps',LATER='aqsat-later';
+async function store(a){const t=await seal(a,key,salt);try{localStorage.setItem(VAULT,t)}catch(e){if(!localStorage.getItem(SNAPS))throw e;localStorage.removeItem(SNAPS);localStorage.setItem(VAULT,t)}}
+function snaps(){try{const a=JSON.parse(localStorage.getItem(SNAPS)||'[]');return Array.isArray(a)?a:[]}catch{return[]}}
+function putSnaps(a){a=a.slice(-7);while(a.length)try{localStorage.setItem(SNAPS,JSON.stringify(a));return}catch{a=a.slice(1)}localStorage.removeItem(SNAPS)}
+async function openSnaps(){const o=[];for(const x of snaps())try{const c=await unseal(x.t,key);if(Array.isArray(c)&&c.every(okClient))o.push({...x,c})}catch{}return o}
+// نسخة وحدة في اليوم، من أول فتح وقبل أي تعديل
+async function daily(a){try{if(!a.length||snaps().some(x=>x.d===today()&&!x.b))return;const l=(await openSnaps()).at(-1);if(l&&JSON.stringify(l.c)===JSON.stringify(a))return;
+  const t=await seal(a,key,salt);putSnaps([...snaps(),{d:today(),t}])}catch{}}
+async function drawSnaps(){const o=(await openSnaps()).reverse();$('sn-l').innerHTML=o.length?o.map(x=>{const gone=x.c.filter(c=>demo||!find(c.id));
+  return`<div class="snap"><b>${day(x.d)}${x.b?'، قبل الاسترجاع':''}</b><p class="mute">عدد العملاء: ${x.c.length}. ${gone.length?'موجودين فيها ومو في سجلك الحين: '+gone.map(c=>esc(c.name)).join('، '):'ما فيها عملاء ناقصين من سجلك.'}</p><span class="btns">${gone.length?`<button class="main" data-gone="${x.t.length}-${x.d}">رجّع الناقصين فقط</button>`:''}<button data-full="${x.t.length}-${x.d}">رجّع السجل كامل</button></span></div>`}).join(''):'<p class="none">ما فيه نسخ للحين. أول نسخة تنحفظ لما تفتح السجل بكرة.</p>';
+  $('sn-l').querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=o.find(x=>x.t.length+'-'+x.d===(b.dataset.gone||b.dataset.full)),full=!!b.dataset.full;
+    if(full&&!b.dataset.on){b.dataset.on=1;b.textContent='اضغط للتأكيد، أي تعديل بعدها يروح';return}
+    run(b,async()=>{const now=demo?[]:list,n=full?x.c:[...now,...x.c.filter(c=>!now.some(y=>y.id===c.id))];const was=now.length?await seal(now,key,salt):'';
+      await store(n);if(full&&was)putSnaps([...snaps().filter(y=>!y.b),{d:today(),b:1,t:was}]);accept(n);$('snaps').close();toast(full?'رجع السجل كامل':'رجعوا العملاء الناقصين')})})}
+$('b-snaps').onclick=async()=>{if(mode!=='local'||!key)return toast('النسخ اليومية تشتغل في التطبيق فقط');await drawSnaps();$('snaps').showModal();$('snaps').scrollTop=0};
+function remind(){let b='',l='';try{b=localStorage.getItem('aqsat-backup')||'';l=localStorage.getItem(LATER)||''}catch{}
+  const n=okDate(b)?Math.round((parse(today())-parse(b))/864e5):-1;$('remind').hidden=demo||l===today()||(n>=0&&n<7);
+  $('rm-t').textContent=n<0?'للحين ما حفظت نسخة من سجلك. لو ضاع الجوال أو انمسح المتصفح، تروح البيانات.':`آخر نسخة حفظتها قبل ${n<11?n+' أيام':n+' يوم'}. احفظ نسخة جديدة في iCloud أو Google Drive.`}
+$('rm-save').onclick=()=>$('b-save').click();$('rm-later').onclick=()=>{try{localStorage.setItem(LATER,today())}catch{}$('remind').hidden=true};
+async function setCode(code,a){const old=key?await openSnaps():[],sl=b64(crypto.getRandomValues(new Uint8Array(16))),k=await derive(code,sl),t=await seal(a,k,sl);
   if(JSON.stringify(await unseal(t,k))!==JSON.stringify(a))throw Error('verify');
-  localStorage.setItem(VAULT,t);if(localStorage.getItem(VAULT)!==t)throw Error('write');key=k;salt=sl;localStorage.removeItem(KEY)}
+  localStorage.setItem(VAULT,t);if(localStorage.getItem(VAULT)!==t)throw Error('write');key=k;salt=sl;localStorage.removeItem(KEY);
+  try{const n=[];for(const{c,...x}of old)n.push({...x,t:await seal(c,k,sl)});putSnaps(n)}catch{localStorage.removeItem(SNAPS)}}
 function shut(on){$('lock').hidden=!on;document.querySelector('header').inert=on;document.querySelector('main').inert=on}
 function screen(s){step=s;shut(true);const n=s!=='open';
   $('lk-h').textContent=s==='new'?'اختر رمز الدخول':s==='change'?'تغيير الرمز':'سجل الأقساط';
-  $('lk-t').textContent=n?'6 خانات أو أكثر، أرقام أو حروف، والأطول أقوى. احفظه زين، لأن ما فيه طريقة نسترجعه لو نسيته.':'اكتب الرمز عشان يفتح السجل.';
+  $('lk-t').textContent=n?'6 خانات أو أكثر، أرقام أو حروف، والأطول أقوى. اكتبه في مكان آمن، لأن بدونه ما ينفتح السجل ولا ملفات النسخ، وما نقدر نسترجعه.':'اكتب الرمز عشان يفتح السجل.';
   $('lk-l1').textContent=n?'الرمز الجديد':'الرمز';$('lk-l0').hidden=s!=='change';$('lk-l2').hidden=!n;$('lk-go').textContent=n?'حفظ الرمز':'فتح';
   $('lk-forgot').hidden=s!=='open';$('lk-cancel').hidden=s!=='change';$('lk-wipe').hidden=true;$('lk-e').textContent='';for(const i of['lk-0','lk-1','lk-2'])$(i).value='';$('lk-f').hidden=false;$(s==='change'?'lk-0':'lk-1').focus()}
 function gate(){if(!window.crypto?.subtle){$('lk-t').textContent='هذا المتصفح ما يدعم التشفير. افتح الرابط من Safari أو Chrome محدّث.';return}screen(localStorage.getItem(VAULT)?'open':'new')}
@@ -323,15 +359,15 @@ $('lk-f').onsubmit=async e=>{e.preventDefault();const b=$('lk-go');if(b.disabled
   err('');b.disabled=true;const was=b.textContent;b.textContent='لحظة…';let wait=0;
   try{
     if(step==='new'){if(localStorage.getItem(VAULT)){location.reload();return}
-      const raw=localStorage.getItem(KEY),a=raw?JSON.parse(raw):[];if(!Array.isArray(a))throw Error('data');await setCode(c1,a);shut(false);accept(a)}
+      const raw=localStorage.getItem(KEY),a=raw?JSON.parse(raw):[];if(!Array.isArray(a))throw Error('data');await setCode(c1,a);shut(false);accept(a);daily(a);remind()}
     else{const t=localStorage.getItem(VAULT),sl=JSON.parse(t).salt;let a;
       try{const k=await derive(step==='open'?c1:c0,sl);a=await unseal(t,k);if(step==='open'){key=k;salt=sl}}catch{fails++;if(fails%5===0)wait=30;err(wait?'محاولات كثيرة. انتظر 30 ثانية وجرّب.':step==='open'?'الرمز غير صحيح.':'الرمز الحالي غير صحيح.');return}
-      fails=0;if(step==='change'){await setCode(c1,a);toast('تغيّر الرمز')}shut(false);accept(a)}
+      fails=0;const chg=step==='change';if(chg){await setCode(c1,a);toast('تغيّر الرمز. النسخ القديمة تنفتح برمزها القديم، فاحفظ نسخة جديدة')}shut(false);accept(a);if(!chg){daily(a);remind()}}
     for(const i of['lk-0','lk-1','lk-2'])$(i).value='';
   }catch{err('صار خطأ وما تغيّر شي في بياناتك. حدّث الصفحة وجرّب مرة ثانية.')}
   finally{b.textContent=was;if(wait)setTimeout(()=>b.disabled=false,wait*1000);else b.disabled=false}};
 $('lk-forgot').onclick=()=>$('lk-wipe').hidden=!$('lk-wipe').hidden;
-$('lk-del').onclick=()=>{const b=$('lk-del');if(!b.dataset.on){b.dataset.on=1;b.textContent='اضغط للتأكيد، المسح نهائي';return}localStorage.removeItem(VAULT);localStorage.removeItem(KEY);location.reload()};
+$('lk-del').onclick=()=>{const b=$('lk-del');if(!b.dataset.on){b.dataset.on=1;b.textContent='اضغط للتأكيد، المسح نهائي';return}for(const i of[VAULT,KEY,SNAPS,LATER,'aqsat-backup'])localStorage.removeItem(i);location.reload()};
 $('lk-cancel').onclick=()=>shut(false);$('b-code').onclick=()=>screen('change');$('lock-now').onclick=()=>location.reload();
 // يقفل لحاله إذا غاب التطبيق أكثر من دقيقتين
 document.addEventListener('visibilitychange',()=>{if(document.hidden)left=Date.now();else if(key&&left&&Date.now()-left>120000)location.reload()});
