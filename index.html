@@ -76,7 +76,7 @@ td .bar{height:4px;margin-top:7px;max-width:130px}td small{display:block;font-si
 </style>
 <main class="band"><div class="in">
   <div class="tools">
-    <input id="q" type="search" placeholder="ابحث باسم العميل" aria-label="ابحث باسم العميل">
+    <input id="q" type="search" placeholder="ابحث بالاسم أو الجوال أو رقم العقد" aria-label="ابحث باسم العميل">
     <select id="filter" aria-label="الحالة"><option value="">كل الحالات</option><option value="late">متأخر</option><option value="on">منتظم</option><option value="done">مكتمل</option></select>
     <select id="sort" aria-label="الترتيب"><option value="late">المتأخر أولًا</option><option value="left">الأعلى متبقيًا</option><option value="name">حسب الاسم</option></select>
   </div>
@@ -95,6 +95,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form .w
 .err{color:var(--late);font-size:15px}.err:empty{display:none}
 #view .big{font-size:38px}#view .bar{margin:10px 0 6px}#view h3{font-size:16px;margin:26px 0 4px}
 .li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.li small{display:block;font-size:13.5px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:500;text-decoration:underline;text-underline-offset:6px}.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-top:8px}.more input[dir=ltr]{text-align:right}.li a{color:inherit;text-underline-offset:4px}.li b{font-weight:500;overflow-wrap:anywhere}.li small{overflow-wrap:anywhere}
 .pay{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}.foot{flex-wrap:wrap;gap:10px;display:flex;justify-content:space-between;margin-top:20px}
 #toast{position:fixed;inset-block-end:20px;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-size:15px}
 </style>
@@ -104,6 +105,13 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form .w
     <label>المبلغ الإجمالي (ر.س)<input id="f-total" inputmode="decimal" autocomplete="off"></label>
     <label>مدة القسط (بالأشهر)<input id="f-months" inputmode="numeric" autocomplete="off"></label>
     <label class="w">تاريخ استحقاق أول قسط<input id="f-start" type="date"></label>
+    <details class="w" id="f-more"><summary>بيانات العقد والكفيل (اختيارية)</summary><div class="more">
+      <label>رقم العقد<input id="x-no" autocomplete="off" maxlength="40"></label>
+      <label>جوال المشتري<input id="x-phone" type="tel" dir="ltr" autocomplete="off" maxlength="20"></label>
+      <label>نوع البضاعة<input id="x-goods" autocomplete="off" maxlength="120"></label>
+      <label>تاريخ الشراء<input id="x-bought" type="date"></label>
+      <label>اسم الكفيل<input id="x-gname" autocomplete="off" maxlength="80"></label>
+      <label>جوال الكفيل<input id="x-gphone" type="tel" dir="ltr" autocomplete="off" maxlength="20"></label></div></details>
     <p class="w mute" id="f-calc"></p><p class="w err" id="f-err" role="alert"></p>
     <button class="main w" id="f-save">حفظ</button>
   </form></dialog>
@@ -112,8 +120,11 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form .w
   <form id="p" class="pay" novalidate>
     <label>مبلغ الدفعة (ر.س)<input id="p-amt" inputmode="decimal" autocomplete="off"></label>
     <label>تاريخ السداد<input id="p-date" type="date"></label>
+    <label>رقم السند (اختياري)<input id="p-ref" autocomplete="off" maxlength="40"></label>
+    <label>ملاحظات (اختيارية)<input id="p-note" autocomplete="off" maxlength="200"></label>
     <p class="w err" id="p-err" role="alert"></p><button class="main w" id="p-save">سجّل الدفعة</button>
   </form>
+  <div id="v-more"><h3>بيانات العقد</h3><div id="v-x"></div></div>
   <h3>جدول الأقساط</h3><div id="v-plan"></div>
   <h3>الدفعات المستلمة</h3><div id="v-pays"></div>
   <div class="foot"><span class="btns"><button id="v-state">كشف حساب</button><button id="v-edit">تعديل البيانات</button></span><button class="text late" id="v-del">حذف العميل</button></div>
@@ -175,6 +186,10 @@ function sample(){const t=today(),mk=(name,total,months,ago,n)=>{const start=plu
 
 let list=[],demo=false,ready=false,db=null,mode='',cur='',editing='';
 const KEY='aqsat-clients',busy={};
+// خانات العقد الاختيارية، تنحفظ فقط إذا انكتبت
+const XT={no:'رقم العقد',phone:'جوال المشتري',goods:'نوع البضاعة',bought:'تاريخ الشراء',gname:'اسم الكفيل',gphone:'جوال الكفيل'},XK=Object.keys(XT);
+const west=v=>v.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
+const keep=(o,ks)=>Object.fromEntries(ks.filter(k=>typeof o[k]==='string'&&o[k].trim()&&(k!=='bought'||okDate(o[k]))).map(k=>[k,o[k].trim().slice(0,200)]));
 const find=id=>list.find(c=>c.id===id);
 function accept(a){ready=true;demo=!a.length;list=demo?sample():a;draw()}
 async function save(c){
@@ -197,7 +212,7 @@ function draw(){
   $('s-total').textContent=sar(T);$('s-paid').textContent=sar(P);const L=sum(x=>x.k.late);$('s-late').textContent=sar(L);$('s-late').classList.toggle('late',L>0);
   $('note').hidden=!demo;$('note').textContent='هذي أسماء ومبالغ تجريبية عشان تشوف الشكل، وتختفي أول ما تضيف عميلك الأول.';
   const q=$('q').value.trim(),f=$('filter').value,s=$('sort').value;
-  const v=all.filter(x=>x.c.name.includes(q)&&(!f||x.k.st===f)).sort((a,b)=>s==='left'?b.k.left-a.k.left:(s==='late'?b.k.late-a.k.late||(a.k.st==='done')-(b.k.st==='done'):0)||a.c.name.localeCompare(b.c.name,'ar'));
+  const v=all.filter(x=>[x.c.name,x.c.no,x.c.phone].some(t=>(t||'').includes(q)||(t||'').includes(west(q)))&&(!f||x.k.st===f)).sort((a,b)=>s==='left'?b.k.left-a.k.left:(s==='late'?b.k.late-a.k.late||(a.k.st==='done')-(b.k.st==='done'):0)||a.c.name.localeCompare(b.c.name,'ar'));
   $('tbl').hidden=!v.length;$('none').hidden=!!v.length;
   $('rows').innerHTML=v.map(({c,k})=>`<tr><td><button class="name" data-open="${esc(c.id)}">${esc(c.name)}</button><small class="${k.st==='late'?'late':k.st==='done'?'ok':'mute'}">${k.st==='late'?'متأخر '+sar(k.late):k.st==='done'?'مكتمل السداد':'منتظم'}</small></td>
 <td data-l="مدة القسط">${monthsAr(c.months)}<small class="mute num">${sar(k.inst)} شهريًا</small></td><td data-l="المبلغ الإجمالي" class="num">${sar(c.total)}</td>
@@ -211,12 +226,14 @@ function drawView(){
   $('v-name').textContent=c.name;$('v-left').textContent=sar(k.left);$('v-bar').style.width=k.paid/c.total*100+'%';
   $('v-info').textContent=`سدد ${sar(k.paid)} من ${sar(c.total)}، واكتمل ${k.count} من ${c.months} قسط`;
   $('p').hidden=k.st==='done';
+  const xs=XK.filter(i=>c[i]);$('v-more').hidden=!xs.length;
+  $('v-x').innerHTML=xs.map(i=>`<div class="li"><span class="mute">${XT[i]}</span>${/phone/.test(i)?`<a dir="ltr" href="tel:${esc(c[i].replace(/[^\d+]/g,''))}">${esc(c[i])}</a>`:`<b>${i==='bought'?day(c[i]):esc(c[i])}</b>`}</div>`).join('');
   $('v-plan').innerHTML=k.plan.map(x=>`<div class="li"><span>القسط ${x.n}<small class="mute">يستحق ${day(x.date)}</small></span><span style="text-align:end"><span class="num">${sar(x.amount)}</span><small class="${x.on?'ok':x.date<today()?'late':'mute'}">${x.on?'سُدد '+day(x.on):x.date<today()?'متأخر':'لم يحن موعده'}</small></span></div>`).join('');
-  $('v-pays').innerHTML=k.pays.length?[...k.pays].reverse().map(p=>`<div class="li"><span class="num">${sar(p.amount)}<small class="mute">${day(p.date)}</small></span><button class="text late" data-rm="${esc(p.id)}">حذف</button></div>`).join(''):'<p class="mute">ما وصلت أي دفعة للحين.</p>';
+  $('v-pays').innerHTML=k.pays.length?[...k.pays].reverse().map(p=>`<div class="li"><span class="num">${sar(p.amount)}<small class="mute">${day(p.date)}${p.ref?'، سند '+esc(p.ref):''}</small>${p.note?`<small class="mute" style="white-space:normal">${esc(p.note)}</small>`:''}</span><button class="text late" data-rm="${esc(p.id)}">حذف</button></div>`).join(''):'<p class="mute">ما وصلت أي دفعة للحين.</p>';
 }
-function resetPay(){const k=calc(find(cur));$('p-amt').value=k.next?r2(Math.min(k.left,k.plan.slice(0,k.next.n).reduce((s,x)=>s+x.amount,0)-k.paid)):'';$('p-date').value=today();$('p-err').textContent=''}
+function resetPay(){const k=calc(find(cur));$('p-amt').value=k.next?r2(Math.min(k.left,k.plan.slice(0,k.next.n).reduce((s,x)=>s+x.amount,0)-k.paid)):'';$('p-date').value=today();$('p-ref').value=$('p-note').value='';$('p-err').textContent=''}
 function openView(id){cur=id;drawView();resetPay();disarm();$('view').showModal();$('view').scrollTop=0}
-function openEdit(c){editing=c?.id||'';$('edit-h').textContent=c?'تعديل العميل':'عميل جديد';$('f-name').value=c?.name||'';$('f-total').value=c?.total??'';$('f-months').value=c?.months??'';$('f-start').value=c?.start||today();$('f-err').textContent='';preview();$('edit').showModal()}
+function openEdit(c){editing=c?.id||'';$('edit-h').textContent=c?'تعديل العميل':'عميل جديد';$('f-name').value=c?.name||'';$('f-total').value=c?.total??'';$('f-months').value=c?.months??'';$('f-start').value=c?.start||today();for(const i of XK)$('x-'+i).value=c?.[i]||'';$('f-more').open=XK.some(i=>c?.[i]);$('f-err').textContent='';preview();$('edit').showModal()}
 function preview(){const t=num($('f-total').value),m=num($('f-months').value);$('f-calc').textContent=t>0&&m>=1&&Number.isInteger(m)?'القسط الشهري: '+sar(Math.ceil(r2(t/m)*100-1e-6)/100):''}
 function disarm(){$('v-del').dataset.on='';$('v-del').textContent='حذف العميل'}
 
@@ -229,21 +246,22 @@ $('f').onsubmit=async e=>{e.preventDefault();
   const name=$('f-name').value.trim(),total=r2(num($('f-total').value)),months=num($('f-months').value),start=$('f-start').value,old=find(editing),paid=old?calc(old).paid:0;
   const err=!name?'اكتب اسم العميل.':!(total>0)?'اكتب مبلغًا إجماليًا أكبر من صفر.':!(Number.isInteger(months)&&months>=1&&months<=120)?'المدة لازم تكون رقمًا صحيحًا من 1 إلى 120 شهر.':!start?'اختر تاريخ أول قسط.':total<paid?`المبلغ أقل من المسدد فعلًا (${sar(paid)}).`:'';
   $('f-err').textContent=err;if(err)return;
-  if(await run($('f-save'),()=>save({...(old||{id:uid(),payments:[]}),name,total,months,start}))){$('edit').close();toast('تم الحفظ')}};
+  const x=keep(Object.fromEntries(XK.map(i=>[i,/phone|no/.test(i)?west($('x-'+i).value):$('x-'+i).value])),XK),bare={...(old||{id:uid(),payments:[]})};for(const i of XK)delete bare[i];
+  if(await run($('f-save'),()=>save({...bare,name,total,months,start,...x}))){$('edit').close();toast('تم الحفظ')}};
 $('p').onsubmit=async e=>{e.preventDefault();const c=find(cur),k=calc(c),amount=r2(num($('p-amt').value)),date=$('p-date').value;
   const err=!(amount>0)?'اكتب مبلغ الدفعة.':amount>k.left?`المبلغ أكبر من المتبقي (${sar(k.left)}).`:!date?'اختر تاريخ السداد.':date>today()?'تاريخ السداد ما يصير في المستقبل.':'';
   $('p-err').textContent=err;if(err)return;
-  if(await run($('p-save'),()=>save({...c,payments:[...(c.payments||[]),{id:uid(),amount,date}]}))){resetPay();toast('تم تسجيل الدفعة')}};
+  if(await run($('p-save'),()=>save({...c,payments:[...(c.payments||[]),{id:uid(),amount,date,...keep({ref:west($('p-ref').value),note:$('p-note').value},['ref','note'])}]}))){resetPay();toast('تم تسجيل الدفعة')}};
 $('v-pays').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;if(!b.dataset.on){b.dataset.on=1;b.textContent='تأكيد الحذف';return}
   const c=find(cur);if(await run(b,()=>save({...c,payments:c.payments.filter(p=>p.id!==b.dataset.rm)}))){resetPay();toast('انحذفت الدفعة')}};
 $('v-edit').onclick=()=>{$('view').close();openEdit(find(cur))};
 $('v-del').onclick=async()=>{const b=$('v-del');if(!b.dataset.on){b.dataset.on=1;b.textContent='اضغط للتأكيد، الحذف نهائي';return}if(await run(b,()=>remove(cur))){$('view').close();toast('انحذف العميل')}};
 
 // كشف الحساب
-function statement(c){const k=calc(c);return`<div class="paper"><h1>كشف حساب</h1><p>العميل: <b>${esc(c.name)}</b></p><p>تاريخ الكشف: ${day(today())}</p>
+function statement(c){const k=calc(c);let bal=c.total;const ex=k.pays.some(p=>p.ref),en=k.pays.some(p=>p.note);return`<div class="paper"><h1>كشف حساب</h1><p>العميل: <b>${esc(c.name)}</b></p>${c.no?`<p>رقم العقد: ${esc(c.no)}</p>`:''}${c.goods?`<p>البضاعة: ${esc(c.goods)}</p>`:''}${c.bought?`<p>تاريخ الشراء: ${day(c.bought)}</p>`:''}<p>تاريخ الكشف: ${day(today())}</p>
 <h2>الملخص</h2><table><thead><tr><th>المبلغ الإجمالي</th><th>المسدد</th><th>المتبقي</th><th>المتأخر</th></tr></thead><tbody><tr class="tot"><td>${sar(c.total)}</td><td>${sar(k.paid)}</td><td>${sar(k.left)}</td><td>${sar(k.late)}</td></tr></tbody></table>
 <h2>جدول الأقساط</h2><table><thead><tr><th>القسط</th><th>تاريخ الاستحقاق</th><th>المبلغ</th><th>تاريخ السداد</th></tr></thead><tbody>${k.plan.map(x=>`<tr><td>${x.n}</td><td>${day(x.date)}</td><td>${sar(x.amount)}</td><td>${x.on?day(x.on):x.date<today()?'متأخر':'لم يحن موعده'}</td></tr>`).join('')}</tbody></table>
-<h2>الدفعات المستلمة</h2>${k.pays.length?`<table><thead><tr><th>التاريخ</th><th>المبلغ</th></tr></thead><tbody>${k.pays.map(p=>`<tr><td>${day(p.date)}</td><td>${sar(p.amount)}</td></tr>`).join('')}</tbody></table>`:'<p>لا توجد دفعات مسجلة.</p>'}</div>`}
+<h2>الدفعات المستلمة</h2>${k.pays.length?`<table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي</th>${ex?'<th>رقم السند</th>':''}${en?'<th>ملاحظات</th>':''}</tr></thead><tbody>${k.pays.map(p=>`<tr><td>${day(p.date)}</td><td>${sar(p.amount)}</td><td>${sar(Math.max(0,bal=r2(bal-p.amount)))}</td>${ex?`<td>${esc(p.ref)}</td>`:''}${en?`<td>${esc(p.note)}</td>`:''}</tr>`).join('')}</tbody></table>`:'<p>لا توجد دفعات مسجلة.</p>'}</div>`}
 $('v-state').onclick=()=>{const c=find(cur),h=statement(c);
   if(mode==='local'){$('paper').innerHTML=h;const t=document.title;document.title='كشف حساب '+c.name;window.print();document.title=t;return}
   run($('v-state'),async()=>{if(await saveFile('kashf-hesab-'+today()+'.html','<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب</title><style>body{max-width:800px;margin:32px auto;padding:0 16px}'+$('paper-css').textContent+'</style>'+h+'</html>','text/html'))toast('تم تنزيل الكشف، افتحه واطبعه')})};
@@ -268,7 +286,7 @@ $('b-load').onclick=()=>ready?$('b-file').click():toast('لحظة، السجل �
 $('b-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch{}
   if(d?.app!=='aqsat'||!Array.isArray(d.clients)||!d.clients.length||!d.clients.every(okClient)||new Set(d.clients.map(c=>c.id)).size!==d.clients.length)return toast('هذا الملف مو نسخة سليمة من السجل');
-  pending=d.clients.map(({id,name,total,months,start,payments})=>({id,name,total,months,start,payments:payments.map(({id,amount,date})=>({id,amount,date}))}));
+  pending=d.clients.map(c=>({id:c.id,name:c.name,total:c.total,months:c.months,start:c.start,...keep(c,XK),payments:c.payments.map(p=>({id:p.id,amount:p.amount,date:p.date,...keep(p,['ref','note'])}))}));
   const same=demo?0:pending.filter(c=>find(c.id)).length;
   $('back-t').textContent=`عدد العملاء في النسخة: ${pending.length}${okDate(d.date)?'، وتاريخها '+day(d.date):''}. `+(same?`منهم ${same} موجودين عندك الحين، وبياناتهم ودفعاتهم بترجع مثل ما هي في النسخة، يعني أي دفعة سجلتها بعدها تروح. الباقين ما يتغيرون.`:'بينضافون للسجل، وما ينحذف شي عندك.');
   $('back-err').textContent='';$('back').showModal()};
@@ -332,7 +350,7 @@ async function boot(){
     const a=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.total>0&&c.months>0&&c.start);if(!a.length&&demo)return;accept(a)},
     ()=>{clearTimeout(slow);if(!ready)$('note').textContent='ما عندك صلاحية تشوف هذا السجل.'});
 }
-const ids=['f-name','f-total','f-months','f-start'];
+const ids=['f-name','f-total','f-months','f-start',...XK.map(i=>'x-'+i)];
 window.claude?.hot?.snapshot?.(()=>({f:$('edit').open?{id:editing,v:ids.map(i=>$(i).value)}:null}));
 const start=d=>{if(d?.f){openEdit();editing=d.f.id;if(editing)$('edit-h').textContent='تعديل العميل';ids.forEach((i,n)=>$(i).value=d.f.v[n]);preview()}boot()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
