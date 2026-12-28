@@ -188,27 +188,22 @@ function calc(c){
   return{pays,paid,inst,left,plan,late,next,last:pays.at(-1)?.date||'',count:plan.filter(x=>x.on).length,st:left<.005?'done':late>0?'late':'on'};
 }
 
-// عملاء تجريبيون يظهرون فقط إذا كان السجل فارغًا، ولا ينحفظون
-function sample(){const t=today(),mk=(name,total,months,ago,n)=>{const start=plus(t,-ago),a=total/months;return{id:uid(),name,total,months,start,payments:Array.from({length:n},(_,i)=>({id:uid(),amount:a,date:plus(start,i)}))}};
-  return[mk('سعد الحربي',12000,12,7,8),mk('نورة العتيبي',8400,6,4,3),mk('فهد الدوسري',24000,24,9,10),mk('ريم الشهري',4500,3,3,3),mk('عبدالله القحطاني',18000,18,2,3)]}
-
-let list=[],demo=false,ready=false,db=null,mode='',cur='',editing='';
+let list=[],ready=false,db=null,mode='',cur='',editing='';
 const KEY='aqsat-clients',busy={};
 // خانات العقد الاختيارية، تنحفظ فقط إذا انكتبت
 const XT={no:'رقم العقد',phone:'جوال المشتري',goods:'نوع البضاعة',bought:'تاريخ الشراء',gname:'اسم الكفيل',gphone:'جوال الكفيل'},XK=Object.keys(XT);
 const west=v=>v.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
 const keep=(o,ks)=>Object.fromEntries(ks.filter(k=>typeof o[k]==='string'&&o[k].trim()&&(k!=='bought'||okDate(o[k]))).map(k=>[k,o[k].trim().slice(0,200)]));
 const find=id=>list.find(c=>c.id===id);
-function accept(a){ready=true;demo=!a.length;list=demo?sample():a;draw()}
+function accept(a){ready=true;list=a;draw()}
 async function save(c){
-  if(demo){if(find(c.id)){list=list.map(x=>x.id===c.id?c:x);draw();return}demo=false;list=[]}
   if(mode==='db'){const{id,...d}=c;await db.doc('clients/'+id).set(d);if(!find(id))list=[...list,c];else list=list.map(x=>x.id===id?c:x)}
   else{const n=find(c.id)?list.map(x=>x.id===c.id?c:x):[...list,c];await store(n);list=n}
   draw();
 }
 async function remove(id){
-  if(!demo){if(mode==='db')await db.doc('clients/'+id).delete();else await store(list.filter(c=>c.id!==id))}
-  list=list.filter(c=>c.id!==id);if(!list.length&&!demo)accept([]);else draw();
+  if(mode==='db')await db.doc('clients/'+id).delete();else await store(list.filter(c=>c.id!==id));
+  list=list.filter(c=>c.id!==id);draw();
 }
 async function run(btn,fn){if(btn.disabled)return;btn.disabled=true;try{await fn();return true}catch(e){toast('ما انحفظ التغيير، جرّب مرة ثانية');return false}finally{btn.disabled=false}}
 let tt;function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)}
@@ -218,10 +213,10 @@ function draw(){
   const all=list.map(c=>({c,k:calc(c)})),sum=f=>r2(all.reduce((s,x)=>s+f(x),0)),T=sum(x=>x.c.total),P=sum(x=>x.k.paid);
   $('s-left').innerHTML=nf.format(sum(x=>x.k.left))+' <small>ر.س</small>';$('s-bar').style.width=(T?P/T*100:0)+'%';
   $('s-total').textContent=sar(T);$('s-paid').textContent=sar(P);const L=sum(x=>x.k.late);$('s-late').textContent=sar(L);$('s-late').classList.toggle('late',L>0);
-  $('note').hidden=!demo;$('note').textContent='هذي أسماء ومبالغ تجريبية عشان تشوف الشكل، وتختفي أول ما تضيف عميلك الأول.';
+  $('note').hidden=true;
   const q=$('q').value.trim(),f=$('filter').value,s=$('sort').value;
   const v=all.filter(x=>[x.c.name,x.c.no,x.c.phone].some(t=>(t||'').includes(q)||(t||'').includes(west(q)))&&(!f||x.k.st===f)).sort((a,b)=>s==='left'?b.k.left-a.k.left:(s==='late'?b.k.late-a.k.late||(a.k.st==='done')-(b.k.st==='done'):0)||a.c.name.localeCompare(b.c.name,'ar'));
-  $('tbl').hidden=!v.length;$('none').hidden=!!v.length;
+  $('tbl').hidden=!v.length;$('none').hidden=!!v.length;$('none').textContent=list.length?'ما فيه عميل يطابق البحث.':'السجل فاضي. اضغط «إضافة عميل» وابدأ بأول عميل.';
   $('rows').innerHTML=v.map(({c,k})=>`<tr><td><button class="name" data-open="${esc(c.id)}">${esc(c.name)}</button><small class="${k.st==='late'?'late':k.st==='done'?'ok':'mute'}">${k.st==='late'?'متأخر '+sar(k.late):k.st==='done'?'مكتمل السداد':'منتظم'}</small></td>
 <td data-l="مدة القسط">${monthsAr(c.months)}<small class="mute num">${sar(k.inst)} شهريًا</small></td><td data-l="المبلغ الإجمالي" class="num">${sar(c.total)}</td>
 <td data-l="المتبقي" class="num"><b>${sar(k.left)}</b><div class="bar"><i style="width:${k.paid/c.total*100}%"></i></div></td>
@@ -285,7 +280,7 @@ async function saveFile(filename,data,type){
 }
 function backInfo(){let d='';try{d=localStorage.getItem('aqsat-backup')||''}catch{}$('b-info').textContent=d?'آخر نسخة حفظتها: '+day(d)+'. احفظ نسخة جديدة بعد كل تحديث مهم.':'احفظ ملف فيه كل عملائك ودفعاتهم، وترجعه لو تغير جهازك أو انمسح المتصفح.'}
 backInfo();
-$('b-save').onclick=()=>{if(!ready||demo)return toast('أضف عميلك الأول ثم احفظ نسخة');
+$('b-save').onclick=()=>{if(!ready||!list.length)return toast('أضف عميلك الأول ثم احفظ نسخة');
   run($('b-save'),async()=>{if(await saveFile('aqsat-backup-'+today()+'.json',mode==='local'?JSON.stringify({app:'aqsat',version:2,date:today(),vault:localStorage.getItem(VAULT)}):JSON.stringify({app:'aqsat',version:1,date:today(),clients:list},null,1),'application/json')){try{localStorage.setItem('aqsat-backup',today())}catch{}backInfo();$('remind').hidden=true;toast('انحفظت النسخة، وما تنفتح إلا برمزك')}})};
 let pending=[];
 const okDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(parse(d))===d;
@@ -304,11 +299,11 @@ $('bc-f').onsubmit=async e=>{e.preventDefault();const b=$('bc-go');if(b.disabled
 function take(d){
   if(d?.app!=='aqsat'||!Array.isArray(d.clients)||!d.clients.length||!d.clients.every(okClient)||new Set(d.clients.map(c=>c.id)).size!==d.clients.length)return toast('هذا الملف مو نسخة سليمة من السجل');
   pending=d.clients.map(c=>({id:c.id,name:c.name,total:c.total,months:c.months,start:c.start,...keep(c,XK),payments:c.payments.map(p=>({id:p.id,amount:p.amount,date:p.date,...keep(p,['ref','note'])}))}));
-  const same=demo?0:pending.filter(c=>find(c.id)).length;
+  const same=pending.filter(c=>find(c.id)).length;
   $('back-t').textContent=`عدد العملاء في النسخة: ${pending.length}${okDate(d.date)?'، وتاريخها '+day(d.date):''}. `+(same?`منهم ${same} موجودين عندك الحين، وبياناتهم ودفعاتهم بترجع مثل ما هي في النسخة، يعني أي دفعة سجلتها بعدها تروح. الباقين ما يتغيرون.`:'بينضافون للسجل، وما ينحذف شي عندك.');
   $('back-err').textContent='';$('back').showModal()}
 $('back-ok').onclick=async()=>{const n=pending.length;
-  const ok=await run($('back-ok'),async()=>{const base=demo?[]:list,m=new Map(base.map(c=>[c.id,c]));
+  const ok=await run($('back-ok'),async()=>{const base=list,m=new Map(base.map(c=>[c.id,c]));
     if(mode==='db')for(const c of pending){const{id,...d}=c;await db.doc('clients/'+id).set(d);m.set(id,c)}
     else{for(const c of pending)m.set(c.id,c);await store([...m.values()])}
     accept([...m.values()])});
@@ -331,15 +326,15 @@ async function openSnaps(){const o=[];for(const x of snaps())try{const c=await u
 // نسخة وحدة في اليوم، من أول فتح وقبل أي تعديل
 async function daily(a){try{if(!a.length||snaps().some(x=>x.d===today()&&!x.b))return;const l=(await openSnaps()).at(-1);if(l&&JSON.stringify(l.c)===JSON.stringify(a))return;
   const t=await seal(a,key,salt);putSnaps([...snaps(),{d:today(),t}])}catch{}}
-async function drawSnaps(){const o=(await openSnaps()).reverse();$('sn-l').innerHTML=o.length?o.map(x=>{const gone=x.c.filter(c=>demo||!find(c.id));
+async function drawSnaps(){const o=(await openSnaps()).reverse();$('sn-l').innerHTML=o.length?o.map(x=>{const gone=x.c.filter(c=>!find(c.id));
   return`<div class="snap"><b>${day(x.d)}${x.b?'، قبل الاسترجاع':''}</b><p class="mute">عدد العملاء: ${x.c.length}. ${gone.length?'موجودين فيها ومو في سجلك الحين: '+gone.map(c=>esc(c.name)).join('، '):'ما فيها عملاء ناقصين من سجلك.'}</p><span class="btns">${gone.length?`<button class="main" data-gone="${x.t.length}-${x.d}">رجّع الناقصين فقط</button>`:''}<button data-full="${x.t.length}-${x.d}">رجّع السجل كامل</button></span></div>`}).join(''):'<p class="none">ما فيه نسخ للحين. أول نسخة تنحفظ لما تفتح السجل بكرة.</p>';
   $('sn-l').querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=o.find(x=>x.t.length+'-'+x.d===(b.dataset.gone||b.dataset.full)),full=!!b.dataset.full;
     if(full&&!b.dataset.on){b.dataset.on=1;b.textContent='اضغط للتأكيد، أي تعديل بعدها يروح';return}
-    run(b,async()=>{const now=demo?[]:list,n=full?x.c:[...now,...x.c.filter(c=>!now.some(y=>y.id===c.id))];const was=now.length?await seal(now,key,salt):'';
+    run(b,async()=>{const now=list,n=full?x.c:[...now,...x.c.filter(c=>!now.some(y=>y.id===c.id))];const was=now.length?await seal(now,key,salt):'';
       await store(n);if(full&&was)putSnaps([...snaps().filter(y=>!y.b),{d:today(),b:1,t:was}]);accept(n);$('snaps').close();toast(full?'رجع السجل كامل':'رجعوا العملاء الناقصين')})})}
 $('b-snaps').onclick=async()=>{if(mode!=='local'||!key)return toast('النسخ اليومية تشتغل في التطبيق فقط');await drawSnaps();$('snaps').showModal();$('snaps').scrollTop=0};
 function remind(){let b='',l='';try{b=localStorage.getItem('aqsat-backup')||'';l=localStorage.getItem(LATER)||''}catch{}
-  const n=okDate(b)?Math.round((parse(today())-parse(b))/864e5):-1;$('remind').hidden=demo||l===today()||(n>=0&&n<7);
+  const n=okDate(b)?Math.round((parse(today())-parse(b))/864e5):-1;$('remind').hidden=!list.length||l===today()||(n>=0&&n<7);
   $('rm-t').textContent=n<0?'للحين ما حفظت نسخة من سجلك. لو ضاع الجوال أو انمسح المتصفح، تروح البيانات.':`آخر نسخة حفظتها قبل ${n<11?n+' أيام':n+' يوم'}. احفظ نسخة جديدة في iCloud أو Google Drive.`}
 $('rm-save').onclick=()=>$('b-save').click();$('rm-later').onclick=()=>{try{localStorage.setItem(LATER,today())}catch{}$('remind').hidden=true};
 async function setCode(code,a){const old=key?await openSnaps():[],sl=b64(crypto.getRandomValues(new Uint8Array(16))),k=await derive(code,sl),t=await seal(a,k,sl);
@@ -383,7 +378,7 @@ async function boot(){
   db=await window.claude.use('db');if(!db){$('note').textContent='السجل ما هو متاح هنا. افتح الصفحة وأنت مسجل دخولك.';return}
   mode='db';window.claude.use('downloads').then(d=>dl=d);
   db.collection('clients').onSnapshot(s=>{if(!s.docs.length&&s.metadata?.fromCache)return;clearTimeout(slow);
-    const a=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.total>0&&c.months>0&&c.start);if(!a.length&&demo)return;accept(a)},
+    const a=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.total>0&&c.months>0&&c.start);accept(a)},
     ()=>{clearTimeout(slow);if(!ready)$('note').textContent='ما عندك صلاحية تشوف هذا السجل.'});
 }
 const ids=['f-name','f-total','f-months','f-start',...XK.map(i=>'x-'+i)];
